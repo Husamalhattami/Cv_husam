@@ -1,0 +1,6 @@
+{
+  "name": "صانع السيرة الذاتية",
+  "description": "تطبيق احترافي لإنشاء وتعديل وتصدير السيرة الذاتية بصيغة PDF بجودة عالية وقوالب مميزة ومخصصة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
