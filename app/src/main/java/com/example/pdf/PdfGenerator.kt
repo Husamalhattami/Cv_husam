@@ -101,58 +101,91 @@ object PdfGenerator {
     }
 
     // ==========================================
-    // 1. TEMPLATE: BLUE ELEGANT (The Attached Image Design)
+    // 1. TEMPLATE: BLUE (FALANI STYLE - IMAGE 3)
     // ==========================================
     private fun drawBlueTemplate(context: Context, canvas: Canvas, cv: CvData) {
         val sidebarWidth = 208f // ~35% of 595
         val mainWidth = PAGE_WIDTH - sidebarWidth // ~387f
         
         // Colors
-        val sidebarColor = Color.parseColor("#122a46") // Rich Dark Blue
-        val accentGold = Color.parseColor("#c5a059") // Warm gold
-        val mainTitleColor = Color.parseColor("#122a46")
-        
-        // --- DRAW SIDEBAR ---
-        val sidebarPaint = Paint().apply {
-            color = sidebarColor
+        val navyColor = Color.parseColor("#1B2B4E")
+        val sidebarBg = Color.parseColor("#28416E")
+        val goldColor = Color.parseColor("#C4A054")
+        val textDark = Color.parseColor("#222222")
+        val textGray = Color.parseColor("#666666")
+
+        // 1. TOP POLYGONAL BANNER
+        val bannerPaint = Paint().apply {
+            color = navyColor
             style = Paint.Style.FILL
-        }
-        canvas.drawRect(PAGE_WIDTH - sidebarWidth, 0f, PAGE_WIDTH.toFloat(), PAGE_HEIGHT.toFloat(), sidebarPaint)
-
-        // Draw profile image circular frame
-        val profileX = PAGE_WIDTH - (sidebarWidth / 2f)
-        val profileY = 85f
-        val profileRadius = 52f
-
-        // Golden double circles
-        val goldCirclePaint = Paint().apply {
-            color = accentGold
-            style = Paint.Style.STROKE
-            strokeWidth = 1.5f
             isAntiAlias = true
         }
-        canvas.drawCircle(profileX, profileY, profileRadius + 3.5f, goldCirclePaint)
-        canvas.drawCircle(profileX, profileY, profileRadius + 6f, goldCirclePaint)
+        canvas.drawRect(0f, 0f, PAGE_WIDTH.toFloat(), 130f, bannerPaint)
 
-        // Draw profile image (or fallback placeholder)
+        // Slanted decorative polygon inside banner
+        val slantPaint = Paint().apply {
+            color = Color.parseColor("#14203B")
+            style = Paint.Style.FILL
+            isAntiAlias = true
+        }
+        val slantPath = Path().apply {
+            moveTo(0f, 130f)
+            lineTo(PAGE_WIDTH * 0.75f, 130f)
+            lineTo(PAGE_WIDTH * 0.65f, 0f)
+            lineTo(0f, 0f)
+            close()
+        }
+        canvas.drawPath(slantPath, slantPaint)
+
+        // Draw profile image inside hexagonal frame
+        val profileX = PAGE_WIDTH - 75f
+        val profileY = 65f
+        val profileRadius = 42f
+
+        val hexOutlinePaint = Paint().apply {
+            color = goldColor
+            style = Paint.Style.FILL
+            isAntiAlias = true
+        }
+        
+        fun drawHexagonPath(cx: Float, cy: Float, r: Float): Path {
+            return Path().apply {
+                moveTo(cx, cy - r)
+                lineTo(cx + r * 0.866f, cy - r * 0.5f)
+                lineTo(cx + r * 0.866f, cy + r * 0.5f)
+                lineTo(cx, cy + r)
+                lineTo(cx - r * 0.866f, cy + r * 0.5f)
+                lineTo(cx - r * 0.866f, cy - r * 0.5f)
+                close()
+            }
+        }
+
+        // Draw Gold Hexagon frame
+        val outerHexPath = drawHexagonPath(profileX, profileY, profileRadius + 4f)
+        canvas.drawPath(outerHexPath, hexOutlinePaint)
+
+        val innerHexPath = drawHexagonPath(profileX, profileY, profileRadius)
+        val whitePaint = Paint().apply { color = Color.WHITE; style = Paint.Style.FILL; isAntiAlias = true }
+        canvas.drawPath(innerHexPath, whitePaint)
+
+        // Draw photo or fallback person silhouette clipped to hexagon
         var imageDrawn = false
         if (!cv.imageUri.isNullOrEmpty()) {
             try {
                 val uri = Uri.parse(cv.imageUri)
                 context.contentResolver.openInputStream(uri)?.use { inputStream ->
                     val options = BitmapFactory.Options().apply {
-                        inSampleSize = 2 // Resize to save memory
+                        inSampleSize = 2
                     }
                     val bitmap = BitmapFactory.decodeStream(inputStream, null, options)
                     if (bitmap != null) {
-                        // Create circular scaled bitmap
-                        val circularBitmap = getCircularBitmap(bitmap, (profileRadius * 2).toInt())
-                        canvas.drawBitmap(
-                            circularBitmap, 
-                            profileX - profileRadius, 
-                            profileY - profileRadius, 
-                            Paint(Paint.FILTER_BITMAP_FLAG)
-                        )
+                        canvas.save()
+                        canvas.clipPath(innerHexPath)
+                        // Draw bitmap centered
+                        val srcRect = Rect(0, 0, bitmap.width, bitmap.height)
+                        val dstRect = RectF(profileX - profileRadius, profileY - profileRadius, profileX + profileRadius, profileY + profileRadius)
+                        canvas.drawBitmap(bitmap, srcRect, dstRect, Paint(Paint.FILTER_BITMAP_FLAG))
+                        canvas.restore()
                         imageDrawn = true
                     }
                 }
@@ -162,769 +195,828 @@ object PdfGenerator {
         }
 
         if (!imageDrawn) {
-            // Fallback placeholder icon of a person
-            val placeholderPaint = Paint().apply {
-                color = Color.WHITE
-                style = Paint.Style.FILL
-                isAntiAlias = true
-            }
-            canvas.drawCircle(profileX, profileY, profileRadius, placeholderPaint)
-            // Draw a simple person silhouette
-            val silhouettePaint = Paint().apply {
-                color = Color.parseColor("#9e9e9e")
-                style = Paint.Style.FILL
-                isAntiAlias = true
-            }
-            canvas.drawCircle(profileX, profileY - 8f, 15f, silhouettePaint)
+            // Silhouette fallback
+            canvas.save()
+            canvas.clipPath(innerHexPath)
+            val fallbackPaint = Paint().apply { color = Color.parseColor("#E0E0E0"); style = Paint.Style.FILL; isAntiAlias = true }
+            canvas.drawRect(profileX - profileRadius, profileY - profileRadius, profileX + profileRadius, profileY + profileRadius, fallbackPaint)
+            val silhouettePaint = Paint().apply { color = Color.parseColor("#9e9e9e"); style = Paint.Style.FILL; isAntiAlias = true }
+            canvas.drawCircle(profileX, profileY - 6f, 13f, silhouettePaint)
             val path = Path().apply {
-                arcTo(profileX - 25f, profileY + 5f, profileX + 25f, profileY + 50f, 180f, 180f, false)
+                arcTo(profileX - 22f, profileY + 5f, profileX + 22f, profileY + 45f, 180f, 180f, false)
                 close()
             }
             canvas.drawPath(path, silhouettePaint)
+            canvas.restore()
         }
 
-        // Sidebar Content Y Pointer
-        var sidebarY = 175f
-
-        // Section Helper
-        fun drawSidebarHeader(title: String, iconType: String) {
-            sidebarY += 15f
-            // Blue header backplate
-            val headerPaint = Paint().apply {
-                color = Color.parseColor("#1f4165")
-                style = Paint.Style.FILL
-            }
-            val rectPath = Path().apply {
-                addRoundRect(
-                    PAGE_WIDTH - sidebarWidth + 10f, sidebarY, PAGE_WIDTH - 10f, sidebarY + 28f,
-                    floatArrayOf(14f, 14f, 14f, 14f, 14f, 14f, 14f, 14f), Path.Direction.CW
-                )
-            }
-            canvas.drawPath(rectPath, headerPaint)
-
-            // Text inside header
-            val textPaint = TextPaint().apply {
-                color = Color.WHITE
-                textSize = 12f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                isAntiAlias = true
-            }
-            // Icon
-            drawVectorIcon(canvas, iconType, PAGE_WIDTH - 28f, sidebarY + 7f, Color.WHITE)
-            
-            // Text (Aligned right)
-            canvas.drawText(title, PAGE_WIDTH - 50f - textPaint.measureText(title), sidebarY + 18f, textPaint)
-            
-            sidebarY += 38f
-        }
-
-        // 1. PERSONAL INFO
-        drawSidebarHeader("المعلومات الشخصية", "person")
-
-        val sidebarTextPaint = TextPaint().apply {
-            color = Color.WHITE
-            textSize = 10f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-            isAntiAlias = true
-        }
-        val infoIconColor = accentGold
-
-        if (cv.phone.isNotEmpty()) {
-            drawVectorIcon(canvas, "phone", PAGE_WIDTH - 24f, sidebarY, infoIconColor)
-            drawRtlTextSingleLine(canvas, cv.phone, PAGE_WIDTH - 35f, sidebarY + 8f, sidebarTextPaint)
-            sidebarY += 22f
-        }
-        if (cv.email.isNotEmpty()) {
-            drawVectorIcon(canvas, "email", PAGE_WIDTH - 24f, sidebarY, infoIconColor)
-            drawRtlTextSingleLine(canvas, cv.email, PAGE_WIDTH - 35f, sidebarY + 8f, sidebarTextPaint)
-            sidebarY += 22f
-        }
-        if (cv.address.isNotEmpty()) {
-            drawVectorIcon(canvas, "location", PAGE_WIDTH - 24f, sidebarY, infoIconColor)
-            drawRtlTextSingleLine(canvas, cv.address, PAGE_WIDTH - 35f, sidebarY + 8f, sidebarTextPaint)
-            sidebarY += 22f
-        }
-
-        // 2. SKILLS
-        if (cv.skills.isNotEmpty()) {
-            drawSidebarHeader("المهارات", "gear")
-            
-            val bulletPaint = Paint().apply {
-                color = accentGold
-                style = Paint.Style.FILL
-                isAntiAlias = true
-            }
-
-            for (skill in cv.skills) {
-                // Bullet
-                canvas.drawCircle(PAGE_WIDTH - 20f, sidebarY + 5f, 2.5f, bulletPaint)
-                
-                // Multi-line skill text if long
-                val layout = createRtlStaticLayout(skill.name, sidebarTextPaint, (sidebarWidth - 35f).toInt())
-                canvas.save()
-                canvas.translate(PAGE_WIDTH - sidebarWidth + 12f, sidebarY)
-                layout.draw(canvas)
-                canvas.restore()
-                
-                sidebarY += layout.height + 8f
-            }
-        }
-
-        // 3. LANGUAGES
-        if (cv.languages.isNotEmpty()) {
-            drawSidebarHeader("اللغات", "globe")
-            
-            val activeDotPaint = Paint().apply {
-                color = accentGold
-                style = Paint.Style.FILL
-                isAntiAlias = true
-            }
-            val inactiveDotPaint = Paint().apply {
-                color = Color.parseColor("#4f6b8c")
-                style = Paint.Style.FILL
-                isAntiAlias = true
-            }
-
-            for (lang in cv.languages) {
-                // Name
-                drawRtlTextSingleLine(canvas, lang.name, PAGE_WIDTH - 20f, sidebarY + 8f, sidebarTextPaint)
-                
-                // Proficiency under it
-                if (lang.proficiency.isNotEmpty()) {
-                    val profPaint = TextPaint(sidebarTextPaint).apply {
-                        color = Color.parseColor("#b0c4de")
-                        textSize = 8f
-                    }
-                    drawRtlTextSingleLine(canvas, lang.proficiency, PAGE_WIDTH - 20f, sidebarY + 18f, profPaint)
-                }
-
-                // Level Dots (Draw 5 dots, aligned left-ish of sidebar)
-                val dotStartX = PAGE_WIDTH - sidebarWidth + 15f
-                for (i in 0 until 5) {
-                    val dotPaint = if (i < lang.level) activeDotPaint else inactiveDotPaint
-                    canvas.drawCircle(dotStartX + (i * 9f), sidebarY + 12f, 3f, dotPaint)
-                }
-
-                sidebarY += 28f
-            }
-        }
-
-        // --- DRAW MAIN CONTENT (LEFT SIDE) ---
-        var mainY = 55f
-        val mainTextPaint = TextPaint().apply {
-            color = Color.parseColor("#333333")
-            textSize = 10f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-            isAntiAlias = true
-        }
-
-        // 1. NAME & JOB TITLE
+        // Name & Job Title (RTL Text on Left of image)
         val namePaint = TextPaint().apply {
-            color = mainTitleColor
-            textSize = 24f
+            color = Color.WHITE
+            textSize = 22f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             isAntiAlias = true
         }
-        val nameLayout = createRtlStaticLayout(cv.name, namePaint, (mainWidth - 45f).toInt())
+        val jobPaint = TextPaint().apply {
+            color = goldColor
+            textSize = 12f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            isAntiAlias = true
+        }
+
+        val textLimitWidth = PAGE_WIDTH - 150f
+        val nameLayout = createRtlStaticLayout(cv.name, namePaint, textLimitWidth.toInt())
         canvas.save()
-        canvas.translate(20f, mainY)
+        canvas.translate(20f, 40f)
         nameLayout.draw(canvas)
         canvas.restore()
-        
-        mainY += nameLayout.height + 4f
 
         if (cv.jobTitle.isNotEmpty()) {
-            val titlePaint = TextPaint().apply {
-                color = accentGold
-                textSize = 14f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                isAntiAlias = true
-            }
-            val titleLayout = createRtlStaticLayout(cv.jobTitle, titlePaint, (mainWidth - 45f).toInt())
+            val jobLayout = createRtlStaticLayout(cv.jobTitle, jobPaint, textLimitWidth.toInt())
             canvas.save()
-            canvas.translate(20f, mainY)
-            titleLayout.draw(canvas)
+            canvas.translate(20f, 45f + nameLayout.height)
+            jobLayout.draw(canvas)
             canvas.restore()
-            mainY += titleLayout.height + 15f
-        } else {
-            mainY += 15f
         }
 
-        // 2. PROFESSIONAL SUMMARY
-        if (cv.summary.isNotEmpty()) {
-            val summaryTextPaint = TextPaint().apply {
-                color = Color.parseColor("#555555")
-                textSize = 9.5f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-                isAntiAlias = true
-            }
-            
-            // Draw custom golden quotes
-            val quotePaint = Paint().apply {
-                color = accentGold
-                style = Paint.Style.STROKE
-                strokeWidth = 1f
-                isAntiAlias = true
-            }
-            // Quote start
-            canvas.drawText("“", mainWidth - 28f, mainY + 8f, TextPaint().apply {
-                color = accentGold
-                textSize = 28f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            })
+        // --- DRAW SIDEBAR (RIGHT COLUMN - 35% WIDTH) ---
+        val sidebarPaint = Paint().apply {
+            color = sidebarBg
+            style = Paint.Style.FILL
+        }
+        canvas.drawRect(PAGE_WIDTH - sidebarWidth, 130f, PAGE_WIDTH.toFloat(), PAGE_HEIGHT.toFloat(), sidebarPaint)
 
-            val summaryLayout = createRtlStaticLayout(cv.summary, summaryTextPaint, (mainWidth - 55f).toInt())
-            canvas.save()
-            canvas.translate(25f, mainY + 5f)
-            summaryLayout.draw(canvas)
-            canvas.restore()
-
-            mainY += summaryLayout.height + 25f
+        var sidebarY = 145f
+        val sidebarTextPaint = TextPaint().apply {
+            color = Color.WHITE
+            textSize = 9.5f
+            isAntiAlias = true
         }
 
-        // Main Section Header Helper
-        fun drawMainHeader(title: String, iconType: String) {
-            mainY += 15f
-            
-            // Banner blue rect
-            val bannerPaint = Paint().apply {
-                color = sidebarColor
-                style = Paint.Style.FILL
-            }
-            canvas.drawRect(20f, mainY, mainWidth - 10f, mainY + 22f, bannerPaint)
-
-            // Gold slanted stripe at the left edge of banner
-            val goldStripePaint = Paint().apply {
-                color = accentGold
-                style = Paint.Style.FILL
-            }
-            canvas.drawRect(12f, mainY, 17f, mainY + 22f, goldStripePaint)
-
-            // Section text (White)
-            val headerTextPaint = TextPaint().apply {
+        fun drawSidebarHeader(title: String, iconType: String) {
+            sidebarY += 10f
+            drawVectorIcon(canvas, iconType, PAGE_WIDTH - 20f, sidebarY, goldColor)
+            val headerPaint = TextPaint().apply {
                 color = Color.WHITE
                 textSize = 11f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 isAntiAlias = true
             }
+            drawRtlTextSingleLine(canvas, title, PAGE_WIDTH - 38f, sidebarY + 9f, headerPaint)
+            sidebarY += 16f
+            canvas.drawLine(PAGE_WIDTH - sidebarWidth + 12f, sidebarY, PAGE_WIDTH - 12f, sidebarY, Paint().apply { color = Color.parseColor("#33FFFFFF"); strokeWidth = 1f })
+            sidebarY += 10f
+        }
+
+        // 1. Personal Info
+        drawSidebarHeader("الاتصال", "phone")
+        if (cv.phone.isNotEmpty()) {
+            drawVectorIcon(canvas, "phone", PAGE_WIDTH - 22f, sidebarY, Color.WHITE)
+            drawRtlTextSingleLine(canvas, cv.phone, PAGE_WIDTH - 36f, sidebarY + 9f, sidebarTextPaint)
+            sidebarY += 18f
+        }
+        if (cv.email.isNotEmpty()) {
+            drawVectorIcon(canvas, "email", PAGE_WIDTH - 22f, sidebarY, Color.WHITE)
+            drawRtlTextSingleLine(canvas, cv.email, PAGE_WIDTH - 36f, sidebarY + 9f, sidebarTextPaint)
+            sidebarY += 18f
+        }
+        if (cv.address.isNotEmpty()) {
+            drawVectorIcon(canvas, "location", PAGE_WIDTH - 22f, sidebarY, Color.WHITE)
+            drawRtlTextSingleLine(canvas, cv.address, PAGE_WIDTH - 36f, sidebarY + 9f, sidebarTextPaint)
+            sidebarY += 18f
+        }
+        if (cv.website.isNotEmpty()) {
+            drawVectorIcon(canvas, "globe", PAGE_WIDTH - 22f, sidebarY, Color.WHITE)
+            drawRtlTextSingleLine(canvas, cv.website, PAGE_WIDTH - 36f, sidebarY + 9f, sidebarTextPaint)
+            sidebarY += 18f
+        }
+
+        sidebarY += 8f
+
+        // 2. Skills
+        if (cv.skills.isNotEmpty()) {
+            drawSidebarHeader("المهارات", "gear")
+            val barBgPaint = Paint().apply { color = Color.parseColor("#33FFFFFF"); style = Paint.Style.FILL }
+            val barActivePaint = Paint().apply { color = goldColor; style = Paint.Style.FILL }
             
-            // Icon
-            drawVectorIcon(canvas, iconType, mainWidth - 26f, mainY + 4f, Color.WHITE)
-
-            // Draw text aligned right within banner
-            canvas.drawText(title, mainWidth - 45f - headerTextPaint.measureText(title), mainY + 15f, headerTextPaint)
-
-            mainY += 32f
+            for (skill in cv.skills) {
+                drawRtlTextSingleLine(canvas, skill.name, PAGE_WIDTH - 16f, sidebarY + 8f, sidebarTextPaint)
+                sidebarY += 14f
+                // Progress Bar
+                canvas.drawRect(PAGE_WIDTH - sidebarWidth + 16f, sidebarY, PAGE_WIDTH - 16f, sidebarY + 4f, barBgPaint)
+                val filledWidth = (sidebarWidth - 32f) * skill.level.coerceIn(0f, 1f)
+                canvas.drawRect(PAGE_WIDTH - sidebarWidth + 16f, sidebarY, PAGE_WIDTH - sidebarWidth + 16f + filledWidth, sidebarY + 4f, barActivePaint)
+                sidebarY += 12f
+            }
         }
 
-        // 3. EDUCATION SECTION
-        if (cv.education.isNotEmpty()) {
-            drawMainHeader("المؤهل الدراسي", "education")
+        sidebarY += 8f
 
-            val labelPaint = TextPaint().apply {
-                color = Color.parseColor("#666666")
-                textSize = 9.5f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                isAntiAlias = true
-            }
-            val valPaint = TextPaint().apply {
-                color = Color.parseColor("#222222")
-                textSize = 9.5f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-                isAntiAlias = true
-            }
+        // 3. Languages
+        if (cv.languages.isNotEmpty()) {
+            drawSidebarHeader("اللغات", "globe")
+            
+            val ringBgPaint = Paint().apply { color = Color.parseColor("#22FFFFFF"); style = Paint.Style.STROKE; strokeWidth = 3f; isAntiAlias = true }
+            val ringActivePaint = Paint().apply { color = goldColor; style = Paint.Style.STROKE; strokeWidth = 3f; isAntiAlias = true }
+            val pctPaint = TextPaint().apply { color = Color.WHITE; textSize = 8.5f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); isAntiAlias = true }
 
-            for (edu in cv.education) {
-                // Table layout representing: الشهادة: الدراسه المتوسطة, المدرسة: ...
-                var rowY = mainY
-                
-                // Draw decorative left vertical line and circle
-                val linePaint = Paint().apply {
-                    color = accentGold
-                    strokeWidth = 1f
-                    style = Paint.Style.STROKE
+            for (lang in cv.languages) {
+                // Draw dynamic ring progress
+                val percentVal = when (lang.level) {
+                    1 -> 20
+                    2 -> 40
+                    3 -> 60
+                    4 -> 80
+                    else -> 99
                 }
-                canvas.drawCircle(25f, rowY + 5f, 3.5f, Paint().apply { color = sidebarColor; isAntiAlias = true })
-                canvas.drawCircle(25f, rowY + 5f, 2f, Paint().apply { color = accentGold; isAntiAlias = true })
                 
-                // 1. Degree
-                canvas.drawText("الشهادة:", mainWidth - 85f, rowY + 10f, labelPaint)
-                canvas.drawText(edu.degree, mainWidth - 165f - valPaint.measureText(edu.degree), rowY + 10f, valPaint)
+                val rx = PAGE_WIDTH - (sidebarWidth / 2f)
+                val ry = sidebarY + 22f
+                val rectF = RectF(rx - 16f, ry - 16f, rx + 16f, ry + 16f)
+                canvas.drawArc(rectF, 0f, 360f, false, ringBgPaint)
+                canvas.drawArc(rectF, -90f, percentVal * 3.6f, false, ringActivePaint)
                 
-                rowY += 16f
-                // 2. School
-                canvas.drawText("اسم المؤسسة:", mainWidth - 85f, rowY + 10f, labelPaint)
-                canvas.drawText(edu.school, mainWidth - 165f - valPaint.measureText(edu.school), rowY + 10f, valPaint)
-
-                rowY += 16f
-                // 3. Grad Year
-                canvas.drawText("سنة التخرج:", mainWidth - 85f, rowY + 10f, labelPaint)
-                canvas.drawText(edu.gradYear, mainWidth - 165f - valPaint.measureText(edu.gradYear), rowY + 10f, valPaint)
-
-                mainY = rowY + 28f
-            }
-        }
-
-        // 4. EXPERIENCE SECTION
-        if (cv.experience.isNotEmpty()) {
-            drawMainHeader("الخبرات العملية", "briefcase")
-
-            val labelPaint = TextPaint().apply {
-                color = Color.parseColor("#666666")
-                textSize = 9.5f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                isAntiAlias = true
-            }
-            val valPaint = TextPaint().apply {
-                color = Color.parseColor("#222222")
-                textSize = 9.5f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-                isAntiAlias = true
-            }
-
-            for (exp in cv.experience) {
-                var rowY = mainY
-
-                // Left decorative circle
-                canvas.drawCircle(25f, rowY + 5f, 3.5f, Paint().apply { color = sidebarColor; isAntiAlias = true })
-                canvas.drawCircle(25f, rowY + 5f, 2f, Paint().apply { color = accentGold; isAntiAlias = true })
-
-                // Job Title
-                canvas.drawText("المسمى الوظيفي:", mainWidth - 95f, rowY + 10f, labelPaint)
-                canvas.drawText(exp.title, mainWidth - 165f - valPaint.measureText(exp.title), rowY + 10f, valPaint)
-
-                rowY += 16f
-                // Company / Location
-                canvas.drawText("مكان العمل:", mainWidth - 95f, rowY + 10f, labelPaint)
-                canvas.drawText(exp.company, mainWidth - 165f - valPaint.measureText(exp.company), rowY + 10f, valPaint)
-
-                rowY += 16f
-                // Duration
-                canvas.drawText("مدة العمل:", mainWidth - 95f, rowY + 10f, labelPaint)
-                canvas.drawText(exp.duration, mainWidth - 165f - valPaint.measureText(exp.duration), rowY + 10f, valPaint)
-
-                rowY += 20f
-
-                // Responsibilities
-                if (exp.responsibilities.isNotEmpty()) {
-                    canvas.drawText("المهام والمسؤوليات:", mainWidth - 110f, rowY + 8f, labelPaint)
-                    rowY += 14f
-
-                    val respLines = exp.responsibilities.split("\n")
-                    val bulletPaint = Paint().apply {
-                        color = sidebarColor
-                        style = Paint.Style.FILL
-                        isAntiAlias = true
-                    }
-                    val respTextPaint = TextPaint(valPaint).apply { textSize = 9f }
-
-                    for (line in respLines) {
-                        if (line.trim().isEmpty()) continue
-                        // Bullet point aligned to the right
-                        canvas.drawCircle(mainWidth - 25f, rowY + 4f, 2f, bulletPaint)
-
-                        // Multi-line wrap
-                        val layout = createRtlStaticLayout(line.trim(), respTextPaint, (mainWidth - 55f).toInt())
-                        canvas.save()
-                        canvas.translate(20f, rowY - 2f)
-                        layout.draw(canvas)
-                        canvas.restore()
-
-                        rowY += layout.height + 6f
-                    }
+                // Pct text centered inside ring
+                val pctStr = "$percentVal%"
+                canvas.drawText(pctStr, rx - pctPaint.measureText(pctStr)/2f, ry + 3f, pctPaint)
+                
+                // Lang details
+                val langLabelPaint = TextPaint().apply { color = Color.WHITE; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; isAntiAlias = true }
+                canvas.drawText(lang.name, rx - langLabelPaint.measureText(lang.name)/2f, ry + 28f, langLabelPaint)
+                
+                if (lang.proficiency.isNotEmpty()) {
+                    val profPaint = TextPaint().apply { color = Color.parseColor("#B0C4DE"); textSize = 7.5f; isAntiAlias = true }
+                    canvas.drawText(lang.proficiency, rx - profPaint.measureText(lang.proficiency)/2f, ry + 36f, profPaint)
                 }
-
-                mainY = rowY + 18f
+                sidebarY += 56f
             }
         }
 
-        // 5. ADDITIONAL INFO SECTION
-        if (cv.additionalInfo.isNotEmpty()) {
-            drawMainHeader("المعلومات الإضافية", "star")
+        // --- DRAW MAIN CONTENT (LEFT COLUMN - 65% WIDTH) ---
+        var mainY = 145f
 
-            val infoTextPaint = TextPaint(mainTextPaint).apply {
-                color = Color.parseColor("#333333")
-                textSize = 9.5f
+        fun drawMainSectionHeader(title: String) {
+            mainY += 12f
+            
+            // Polygonal navy backplate
+            val backPaint = Paint().apply { color = navyColor; style = Paint.Style.FILL; isAntiAlias = true }
+            val path = Path().apply {
+                moveTo(20f, mainY)
+                lineTo(mainWidth - 10f, mainY)
+                lineTo(mainWidth - 10f, mainY + 24f)
+                lineTo(35f, mainY + 24f) // angle slant
+                close()
             }
-            val bulletPaint = Paint().apply {
-                color = accentGold
-                style = Paint.Style.FILL
-                isAntiAlias = true
+            canvas.drawPath(path, backPaint)
+
+            // White triangle on the left slant
+            val whiteTriPaint = Paint().apply { color = Color.WHITE; style = Paint.Style.FILL; isAntiAlias = true }
+            val triPath = Path().apply {
+                moveTo(20f, mainY)
+                lineTo(35f, mainY)
+                lineTo(20f, mainY + 24f)
+                close()
             }
+            canvas.drawPath(triPath, whiteTriPaint)
 
-            for (info in cv.additionalInfo) {
-                // Bullet
-                canvas.drawCircle(mainWidth - 25f, mainY + 5f, 2f, bulletPaint)
-
-                val layout = createRtlStaticLayout(info, infoTextPaint, (mainWidth - 55f).toInt())
-                canvas.save()
-                canvas.translate(20f, mainY)
-                layout.draw(canvas)
-                canvas.restore()
-
-                mainY += layout.height + 6f
-            }
-        }
-
-        // --- DRAW BOTTOM STRIPES (DECORATIVE) ---
-        val bottomPathBlue = Path().apply {
-            moveTo(0f, PAGE_HEIGHT.toFloat())
-            lineTo(mainWidth, PAGE_HEIGHT.toFloat())
-            lineTo(mainWidth - 50f, PAGE_HEIGHT - 12f)
-            lineTo(0f, PAGE_HEIGHT - 35f)
-            close()
-        }
-        val bottomBluePaint = Paint().apply {
-            color = sidebarColor
-            style = Paint.Style.FILL
-            isAntiAlias = true
-        }
-        canvas.drawPath(bottomPathBlue, bottomBluePaint)
-
-        val bottomPathGold = Path().apply {
-            moveTo(0f, PAGE_HEIGHT - 35f)
-            lineTo(mainWidth - 50f, PAGE_HEIGHT - 12f)
-            lineTo(mainWidth - 40f, PAGE_HEIGHT - 12f)
-            lineTo(0f, PAGE_HEIGHT - 40f)
-            close()
-        }
-        val bottomGoldPaint = Paint().apply {
-            color = accentGold
-            style = Paint.Style.FILL
-            isAntiAlias = true
-        }
-        canvas.drawPath(bottomPathGold, bottomGoldPaint)
-    }
-
-    // ==========================================
-    // 2. TEMPLATE: MINIMAL (Classic Black & White Professional)
-    // ==========================================
-    private fun drawMinimalTemplate(context: Context, canvas: Canvas, cv: CvData) {
-        val margin = 40f
-        val usableWidth = PAGE_WIDTH - (margin * 2)
-        var y = 50f
-
-        val darkPaint = Color.BLACK
-        val grayPaintColor = Color.parseColor("#555555")
-
-        // 1. Header (Centered Name)
-        val namePaint = TextPaint().apply {
-            color = darkPaint
-            textSize = 24f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-        }
-        val nameLayout = createCenteredStaticLayout(cv.name, namePaint, usableWidth.toInt())
-        canvas.save()
-        canvas.translate(margin, y)
-        nameLayout.draw(canvas)
-        canvas.restore()
-        y += nameLayout.height + 5f
-
-        // Job Title
-        if (cv.jobTitle.isNotEmpty()) {
-            val titlePaint = TextPaint().apply {
-                color = Color.parseColor("#444444")
-                textSize = 12f
+            val headerTextPaint = TextPaint().apply {
+                color = Color.WHITE
+                textSize = 10.5f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 isAntiAlias = true
             }
-            val titleLayout = createCenteredStaticLayout(cv.jobTitle, titlePaint, usableWidth.toInt())
-            canvas.save()
-            canvas.translate(margin, y)
-            titleLayout.draw(canvas)
-            canvas.restore()
-            y += titleLayout.height + 12f
+            canvas.drawText(title, mainWidth - 22f - headerTextPaint.measureText(title), mainY + 16f, headerTextPaint)
+            mainY += 34f
         }
 
-        // Contact info (Single line centered)
-        val contactItems = ArrayList<String>()
-        if (cv.phone.isNotEmpty()) contactItems.add(cv.phone)
-        if (cv.email.isNotEmpty()) contactItems.add(cv.email)
-        if (cv.address.isNotEmpty()) contactItems.add(cv.address)
-        
-        val contactText = contactItems.joinToString("  |  ")
-        if (contactText.isNotEmpty()) {
-            val contactPaint = TextPaint().apply {
-                color = grayPaintColor
-                textSize = 9f
-                isAntiAlias = true
-            }
-            val contactLayout = createCenteredStaticLayout(contactText, contactPaint, usableWidth.toInt())
-            canvas.save()
-            canvas.translate(margin, y)
-            contactLayout.draw(canvas)
-            canvas.restore()
-            y += contactLayout.height + 15f
-        }
+        val textPaint = TextPaint().apply { color = textDark; textSize = 9.5f; isAntiAlias = true }
+        val grayPaint = TextPaint().apply { color = textGray; textSize = 8.5f; isAntiAlias = true }
 
-        // Divider
-        val linePaint = Paint().apply {
-            color = Color.parseColor("#dddddd")
-            strokeWidth = 1f
-        }
-        canvas.drawLine(margin, y, PAGE_WIDTH - margin, y, linePaint)
-        y += 15f
-
-        // Text Paints
-        val sectionTitlePaint = TextPaint().apply {
-            color = darkPaint
-            textSize = 12f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-        }
-        val textPaint = TextPaint().apply {
-            color = Color.parseColor("#222222")
-            textSize = 9.5f
-            isAntiAlias = true
-        }
-
-        fun drawSectionHeader(title: String) {
-            canvas.drawText(title, PAGE_WIDTH - margin - sectionTitlePaint.measureText(title), y + 10f, sectionTitlePaint)
-            y += 16f
-            canvas.drawLine(margin, y, PAGE_WIDTH - margin, y, linePaint)
-            y += 12f
-        }
-
-        // Summary
+        // 1. About Me Summary
         if (cv.summary.isNotEmpty()) {
-            drawSectionHeader("الخلاصة المهنية")
-            val summaryLayout = createRtlStaticLayout(cv.summary, textPaint, usableWidth.toInt())
+            drawMainSectionHeader("نبذة عني")
+            val summaryLayout = createRtlStaticLayout(cv.summary, textPaint, (mainWidth - 30f).toInt())
             canvas.save()
-            canvas.translate(margin, y)
+            canvas.translate(20f, mainY)
             summaryLayout.draw(canvas)
             canvas.restore()
-            y += summaryLayout.height + 20f
+            mainY += summaryLayout.height + 15f
         }
 
-        // Education
-        if (cv.education.isNotEmpty()) {
-            drawSectionHeader("المؤهلات العلمية")
-            for (edu in cv.education) {
-                val text = "${edu.degree} - ${edu.school} (${edu.gradYear})"
-                val layout = createRtlStaticLayout(text, textPaint, usableWidth.toInt())
-                canvas.save()
-                canvas.translate(margin, y)
-                layout.draw(canvas)
-                canvas.restore()
-                y += layout.height + 8f
-            }
-            y += 12f
-        }
-
-        // Experience
+        // 2. Experience
         if (cv.experience.isNotEmpty()) {
-            drawSectionHeader("الخبرات المهنية")
+            drawMainSectionHeader("الخبرات المهنية")
+            val bulletPaint = Paint().apply { color = navyColor; style = Paint.Style.FILL; isAntiAlias = true }
+            val linePaint = Paint().apply { color = Color.LTGRAY; strokeWidth = 1f }
+
             for (exp in cv.experience) {
-                val headerText = "${exp.title}  |  ${exp.company}  |  ${exp.duration}"
-                val headerLayout = createRtlStaticLayout(headerText, TextPaint(textPaint).apply { typeface = Typeface.DEFAULT_BOLD }, usableWidth.toInt())
+                // timeline dot and vertical line
+                canvas.drawCircle(25f, mainY + 5f, 3.5f, bulletPaint)
+                canvas.drawLine(25f, mainY + 10f, 25f, mainY + 55f, linePaint)
+
+                // Exp header (RTL)
+                val titleLayout = createRtlStaticLayout(exp.title, TextPaint(textPaint).apply { typeface = Typeface.DEFAULT_BOLD }, (mainWidth - 45f).toInt())
                 canvas.save()
-                canvas.translate(margin, y)
-                headerLayout.draw(canvas)
+                canvas.translate(35f, mainY)
+                titleLayout.draw(canvas)
                 canvas.restore()
-                y += headerLayout.height + 4f
+
+                // Date aligned Left of Main Column
+                val datePaint = TextPaint().apply { color = goldColor; textSize = 9f; typeface = Typeface.DEFAULT_BOLD; isAntiAlias = true }
+                canvas.drawText(exp.duration, 35f, mainY + 11f, datePaint)
+
+                mainY += titleLayout.height + 2f
+                val compLayout = createRtlStaticLayout(exp.company, grayPaint, (mainWidth - 45f).toInt())
+                canvas.save()
+                canvas.translate(35f, mainY)
+                compLayout.draw(canvas)
+                canvas.restore()
+                mainY += compLayout.height + 4f
 
                 if (exp.responsibilities.isNotEmpty()) {
-                    val respLines = exp.responsibilities.split("\n")
-                    for (line in respLines) {
-                        if (line.trim().isEmpty()) continue
-                        val itemLayout = createRtlStaticLayout("• " + line.trim(), textPaint, (usableWidth - 15f).toInt())
-                        canvas.save()
-                        canvas.translate(margin, y)
-                        itemLayout.draw(canvas)
-                        canvas.restore()
-                        y += itemLayout.height + 4f
-                    }
+                    val respLayout = createRtlStaticLayout(exp.responsibilities, TextPaint(grayPaint).apply { textSize = 8.5f }, (mainWidth - 55f).toInt())
+                    canvas.save()
+                    canvas.translate(45f, mainY)
+                    respLayout.draw(canvas)
+                    canvas.restore()
+                    mainY += respLayout.height + 6f
                 }
-                y += 10f
+                mainY += 10f
             }
-            y += 10f
         }
 
-        // Skills & Languages (Two Column in Minimal)
-        if (cv.skills.isNotEmpty() || cv.languages.isNotEmpty()) {
-            drawSectionHeader("المهارات واللغات")
-            
-            var skillsText = cv.skills.joinToString(" ، ") { it.name }
-            if (cv.languages.isNotEmpty()) {
-                val langText = cv.languages.joinToString(" ، ") { "${it.name} (${it.proficiency})" }
-                skillsText += "\nاللغات: $langText"
-            }
+        // 3. Education
+        if (cv.education.isNotEmpty()) {
+            drawMainSectionHeader("التعليم")
+            val bulletPaint = Paint().apply { color = goldColor; style = Paint.Style.FILL; isAntiAlias = true }
+            val linePaint = Paint().apply { color = Color.LTGRAY; strokeWidth = 1f }
 
-            val layout = createRtlStaticLayout(skillsText, textPaint, usableWidth.toInt())
-            canvas.save()
-            canvas.translate(margin, y)
-            layout.draw(canvas)
-            canvas.restore()
-            y += layout.height + 20f
+            for (edu in cv.education) {
+                canvas.drawCircle(25f, mainY + 5f, 3.5f, bulletPaint)
+                canvas.drawLine(25f, mainY + 10f, 25f, mainY + 45f, linePaint)
+
+                val degLayout = createRtlStaticLayout(edu.degree, TextPaint(textPaint).apply { typeface = Typeface.DEFAULT_BOLD }, (mainWidth - 45f).toInt())
+                canvas.save()
+                canvas.translate(35f, mainY)
+                degLayout.draw(canvas)
+                canvas.restore()
+
+                canvas.drawText(edu.gradYear, 35f, mainY + 11f, TextPaint().apply { color = goldColor; textSize = 9f; typeface = Typeface.DEFAULT_BOLD; isAntiAlias = true })
+
+                mainY += degLayout.height + 2f
+                val schoolLayout = createRtlStaticLayout(edu.school, grayPaint, (mainWidth - 45f).toInt())
+                canvas.save()
+                canvas.translate(35f, mainY)
+                schoolLayout.draw(canvas)
+                canvas.restore()
+                mainY += schoolLayout.height + 14f
+            }
+        }
+
+        // 4. Additional Info
+        if (cv.additionalInfo.isNotEmpty()) {
+            drawMainSectionHeader("المشاركات الاجتماعية والدورات")
+            val dotPaint = Paint().apply { color = goldColor; style = Paint.Style.FILL; isAntiAlias = true }
+            for (info in cv.additionalInfo) {
+                canvas.drawCircle(30f, mainY + 5f, 2f, dotPaint)
+                val infoLayout = createRtlStaticLayout(info, textPaint, (mainWidth - 45f).toInt())
+                canvas.save()
+                canvas.translate(40f, mainY)
+                infoLayout.draw(canvas)
+                canvas.restore()
+                mainY += infoLayout.height + 6f
+            }
         }
     }
 
     // ==========================================
-    // 3. TEMPLATE: MODERN (Teal Timeline Modern Layout)
+    // 2. TEMPLATE: MODERN (SELMY SALEH STYLE - IMAGE 2)
     // ==========================================
     private fun drawModernTemplate(context: Context, canvas: Canvas, cv: CvData) {
-        // Simple elegant design with Left sidebar / Accent block
-        val accentColor = Color.parseColor("#008080") // Teal
-        val margin = 35f
-        var y = 45f
-        val usableWidth = PAGE_WIDTH - (margin * 2)
+        val navyColor = Color.parseColor("#0F1E36")
+        val tealAccent = Color.parseColor("#0E828A")
+        val textDark = Color.parseColor("#222222")
+        val textGray = Color.parseColor("#666666")
 
-        // Top Teal Header bar
-        val barPaint = Paint().apply {
-            color = accentColor
-            style = Paint.Style.FILL
+        // 1. WAVE TOP BANNER
+        val wavePaint = Paint().apply { color = navyColor; style = Paint.Style.FILL; isAntiAlias = true }
+        canvas.drawRect(0f, 0f, PAGE_WIDTH.toFloat(), 120f, wavePaint)
+        
+        // Draw bottom curved wave path over standard navy banner
+        val curvePaint = Paint().apply { color = Color.parseColor("#0B172A"); style = Paint.Style.FILL; isAntiAlias = true }
+        val wavePath = Path().apply {
+            moveTo(0f, 120f)
+            quadTo(PAGE_WIDTH * 0.35f, 90f, PAGE_WIDTH * 0.45f, 120f)
+            lineTo(PAGE_WIDTH.toFloat(), 120f)
+            lineTo(PAGE_WIDTH.toFloat(), 0f)
+            lineTo(0f, 0f)
+            close()
         }
-        canvas.drawRect(margin, y, PAGE_WIDTH - margin, y + 8f, barPaint)
-        y += 22f
+        canvas.drawPath(wavePath, curvePaint)
 
-        // Name
-        val namePaint = TextPaint().apply {
-            color = Color.parseColor("#2a2a2a")
-            textSize = 22f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
+        // Draw profile image overlapping on Left (RTL)
+        val profileX = 75f
+        val profileY = 60f
+        val profileRadius = 38f
+
+        // White border
+        val borderPaint = Paint().apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 3f; isAntiAlias = true }
+        canvas.drawCircle(profileX, profileY, profileRadius, borderPaint)
+
+        // draw photo
+        var imageDrawn = false
+        if (!cv.imageUri.isNullOrEmpty()) {
+            try {
+                val uri = Uri.parse(cv.imageUri)
+                context.contentResolver.openInputStream(uri)?.use { inputStream ->
+                    val options = BitmapFactory.Options().apply { inSampleSize = 2 }
+                    val bitmap = BitmapFactory.decodeStream(inputStream, null, options)
+                    if (bitmap != null) {
+                        canvas.save()
+                        val clipPath = Path().apply { addCircle(profileX, profileY, profileRadius - 1.5f, Path.Direction.CW) }
+                        canvas.clipPath(clipPath)
+                        val srcRect = Rect(0, 0, bitmap.width, bitmap.height)
+                        val dstRect = RectF(profileX - profileRadius, profileY - profileRadius, profileX + profileRadius, profileY + profileRadius)
+                        canvas.drawBitmap(bitmap, srcRect, dstRect, Paint(Paint.FILTER_BITMAP_FLAG))
+                        canvas.restore()
+                        imageDrawn = true
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
-        val nameLayout = createRtlStaticLayout(cv.name, namePaint, usableWidth.toInt())
+
+        if (!imageDrawn) {
+            val bgPaint = Paint().apply { color = Color.parseColor("#E0E0E0"); style = Paint.Style.FILL; isAntiAlias = true }
+            canvas.drawCircle(profileX, profileY, profileRadius - 1.5f, bgPaint)
+            val silhouettePaint = Paint().apply { color = Color.parseColor("#9e9e9e"); style = Paint.Style.FILL; isAntiAlias = true }
+            canvas.drawCircle(profileX, profileY - 5f, 11f, silhouettePaint)
+            val path = Path().apply {
+                arcTo(profileX - 20f, profileY + 5f, profileX + 20f, profileY + 40f, 180f, 180f, false)
+                close()
+            }
+            canvas.drawPath(path, silhouettePaint)
+        }
+
+        // Name & Title
+        val namePaint = TextPaint().apply { color = Color.WHITE; textSize = 22f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); isAntiAlias = true }
+        val titlePaint = TextPaint().apply { color = tealAccent; textSize = 11.5f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); isAntiAlias = true }
+
+        val nameLayout = createRtlStaticLayout(cv.name, namePaint, (PAGE_WIDTH - 150).toInt())
         canvas.save()
-        canvas.translate(margin, y)
+        canvas.translate(130f, 35f)
         nameLayout.draw(canvas)
         canvas.restore()
-        y += nameLayout.height + 4f
 
-        // Job Title
         if (cv.jobTitle.isNotEmpty()) {
-            val titlePaint = TextPaint().apply {
-                color = accentColor
-                textSize = 12f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                isAntiAlias = true
-            }
-            val titleLayout = createRtlStaticLayout(cv.jobTitle, titlePaint, usableWidth.toInt())
+            val titleLayout = createRtlStaticLayout(cv.jobTitle, titlePaint, (PAGE_WIDTH - 150).toInt())
             canvas.save()
-            canvas.translate(margin, y)
+            canvas.translate(130f, 40f + nameLayout.height)
             titleLayout.draw(canvas)
             canvas.restore()
-            y += titleLayout.height + 12f
         }
 
-        // Contact Row
-        val contactItems = ArrayList<String>()
-        if (cv.phone.isNotEmpty()) contactItems.add(cv.phone)
-        if (cv.email.isNotEmpty()) contactItems.add(cv.email)
-        if (cv.address.isNotEmpty()) contactItems.add(cv.address)
+        // --- SUB-HEADER: SUMMARY & CONTACTSPLIT (y = 135f) ---
+        var subY = 135f
         
-        val contactText = contactItems.joinToString("  •  ")
-        if (contactText.isNotEmpty()) {
-            val contactPaint = TextPaint().apply {
-                color = Color.parseColor("#666666")
-                textSize = 8.5f
-                isAntiAlias = true
-            }
-            val contactLayout = createRtlStaticLayout(contactText, contactPaint, usableWidth.toInt())
+        fun drawSectionUnderline(title: String, tx: Float, ty: Float, color: Int) {
+            val secHeaderPaint = TextPaint().apply { this.color = navyColor; textSize = 10f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); isAntiAlias = true }
+            canvas.drawText(title, tx - secHeaderPaint.measureText(title), ty, secHeaderPaint)
+            canvas.drawRect(tx - 24f, ty + 4f, tx, ty + 5.5f, Paint().apply { setColor(color) })
+        }
+
+        // Summary on Right (60% width), Contact on Left (40% width)
+        val rightColWidth = (PAGE_WIDTH - 50f) * 0.6f // ~327f
+        val leftColWidth = (PAGE_WIDTH - 50f) * 0.4f // ~218f
+
+        // Right Column Title & Text
+        drawSectionUnderline("نبذة عني", PAGE_WIDTH - 25f, subY + 12f, tealAccent)
+        val summaryPaint = TextPaint().apply { color = textDark; textSize = 9.5f; isAntiAlias = true }
+        val sumLayout = createRtlStaticLayout(cv.summary, summaryPaint, rightColWidth.toInt())
+        canvas.save()
+        canvas.translate(PAGE_WIDTH - rightColWidth - 25f, subY + 24f)
+        sumLayout.draw(canvas)
+        canvas.restore()
+
+        // Left Column Title & Text
+        drawSectionUnderline("معلومات التواصل", leftColWidth + 25f, subY + 12f, tealAccent)
+        var contactY = subY + 24f
+        val contactTextPaint = TextPaint().apply { color = textDark; textSize = 9f; isAntiAlias = true }
+        
+        if (cv.phone.isNotEmpty()) {
+            drawVectorIcon(canvas, "phone", 25f + leftColWidth, contactY, tealAccent)
+            drawRtlTextSingleLine(canvas, cv.phone, 25f + leftColWidth - 14f, contactY + 9f, contactTextPaint)
+            contactY += 15f
+        }
+        if (cv.email.isNotEmpty()) {
+            drawVectorIcon(canvas, "email", 25f + leftColWidth, contactY, tealAccent)
+            drawRtlTextSingleLine(canvas, cv.email, 25f + leftColWidth - 14f, contactY + 9f, contactTextPaint)
+            contactY += 15f
+        }
+        if (cv.address.isNotEmpty()) {
+            drawVectorIcon(canvas, "location", 25f + leftColWidth, contactY, tealAccent)
+            drawRtlTextSingleLine(canvas, cv.address, 25f + leftColWidth - 14f, contactY + 9f, contactTextPaint)
+            contactY += 15f
+        }
+
+        val splitHeight = Math.max(sumLayout.height + 30f, contactY - subY)
+        
+        // Vertical divider
+        canvas.drawLine(leftColWidth + 35f, subY + 8f, leftColWidth + 35f, subY + splitHeight - 4f, Paint().apply { color = Color.parseColor("#DDDDDD"); strokeWidth = 1f })
+
+        // --- BODY SPLIT: EXPERIENCE & EDUCATION/SKILLS (y = 135f + splitHeight) ---
+        var bodyY = subY + splitHeight + 15f
+        canvas.drawLine(25f, bodyY, PAGE_WIDTH - 25f, bodyY, Paint().apply { color = Color.parseColor("#EEEEEE"); strokeWidth = 1f })
+        bodyY += 15f
+
+        // Right side (60% width): Experience
+        // Left side (40% width): Education, Skills, Languages, Awards
+        var rightY = bodyY
+        var leftY = bodyY
+
+        // --- DRAW RIGHT: EXPERIENCE ---
+        drawSectionUnderline("الخبرات المهنية", PAGE_WIDTH - 25f, rightY + 12f, tealAccent)
+        rightY += 24f
+        
+        val bulletPaint = Paint().apply { color = tealAccent; style = Paint.Style.FILL; isAntiAlias = true }
+        val linePaint = Paint().apply { color = Color.LTGRAY; strokeWidth = 1f }
+
+        for (exp in cv.experience) {
+            canvas.drawCircle(PAGE_WIDTH - rightColWidth - 20f, rightY + 6f, 3f, bulletPaint)
+            canvas.drawLine(PAGE_WIDTH - rightColWidth - 20f, rightY + 11f, PAGE_WIDTH - rightColWidth - 20f, rightY + 80f, linePaint)
+
+            val expTitlePaint = TextPaint().apply { color = textDark; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; isAntiAlias = true }
+            val expTitleLayout = createRtlStaticLayout(exp.title, expTitlePaint, (rightColWidth - 20f).toInt())
             canvas.save()
-            canvas.translate(margin, y)
-            contactLayout.draw(canvas)
+            canvas.translate(PAGE_WIDTH - rightColWidth - 10f, rightY)
+            expTitleLayout.draw(canvas)
             canvas.restore()
-            y += contactLayout.height + 15f
-        }
 
-        canvas.drawLine(margin, y, PAGE_WIDTH - margin, y, Paint().apply { color = Color.parseColor("#e0e0e0"); strokeWidth = 1f })
-        y += 15f
-
-        val sectionTitlePaint = TextPaint().apply {
-            color = Color.parseColor("#2a2a2a")
-            textSize = 12f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isAntiAlias = true
-        }
-        val bodyTextPaint = TextPaint().apply {
-            color = Color.parseColor("#333333")
-            textSize = 9.5f
-            isAntiAlias = true
-        }
-
-        fun drawSection(title: String) {
-            // Draw standard modern accent square
-            val rectPaint = Paint().apply { color = accentColor; style = Paint.Style.FILL }
-            canvas.drawRect(PAGE_WIDTH - margin - 6f, y + 2f, PAGE_WIDTH - margin, y + 12f, rectPaint)
-
-            canvas.drawText(title, PAGE_WIDTH - margin - 12f - sectionTitlePaint.measureText(title), y + 11f, sectionTitlePaint)
-            y += 18f
-        }
-
-        // Summary
-        if (cv.summary.isNotEmpty()) {
-            drawSection("الملخص المهني")
-            val summaryLayout = createRtlStaticLayout(cv.summary, bodyTextPaint, usableWidth.toInt())
-            canvas.save()
-            canvas.translate(margin, y)
-            summaryLayout.draw(canvas)
-            canvas.restore()
-            y += summaryLayout.height + 18f
-        }
-
-        // Experience with side bar timeline
-        if (cv.experience.isNotEmpty()) {
-            drawSection("الخبرة المهنية")
-            val timelineX = margin + 10f
+            rightY += expTitleLayout.height + 2f
             
-            for (exp in cv.experience) {
-                // Timeline bullet
-                canvas.drawCircle(timelineX, y + 6f, 3f, Paint().apply { color = accentColor; isAntiAlias = true })
+            // Subtitle
+            val subStr = "${exp.company}  |  ${exp.duration}"
+            val subLayout = createRtlStaticLayout(subStr, TextPaint().apply { color = tealAccent; textSize = 8.5f; typeface = Typeface.DEFAULT_BOLD; isAntiAlias = true }, (rightColWidth - 20f).toInt())
+            canvas.save()
+            canvas.translate(PAGE_WIDTH - rightColWidth - 10f, rightY)
+            subLayout.draw(canvas)
+            canvas.restore()
+            rightY += subLayout.height + 4f
 
-                // Content
-                val headerText = "${exp.title}  -  ${exp.company}  |  ${exp.duration}"
-                val headerLayout = createRtlStaticLayout(headerText, TextPaint(bodyTextPaint).apply { typeface = Typeface.DEFAULT_BOLD }, (usableWidth - 20f).toInt())
+            if (exp.responsibilities.isNotEmpty()) {
+                val respLines = exp.responsibilities.split("\n")
+                for (line in respLines) {
+                    if (line.trim().isEmpty()) continue
+                    val itemLayout = createRtlStaticLayout("- " + line.trim(), TextPaint().apply { color = textGray; textSize = 8.5f; isAntiAlias = true }, (rightColWidth - 30f).toInt())
+                    canvas.save()
+                    canvas.translate(PAGE_WIDTH - rightColWidth, rightY)
+                    itemLayout.draw(canvas)
+                    canvas.restore()
+                    rightY += itemLayout.height + 3f
+                }
+            }
+            rightY += 12f
+        }
+
+        // --- DRAW LEFT: EDUCATION, SKILLS, LANGUAGES ---
+        // 1. Education
+        drawSectionUnderline("التعليم", leftColWidth + 15f, leftY + 12f, tealAccent)
+        leftY += 24f
+        for (edu in cv.education) {
+            val eduLayout = createRtlStaticLayout(edu.degree, TextPaint().apply { color = textDark; textSize = 9.5f; typeface = Typeface.DEFAULT_BOLD; isAntiAlias = true }, leftColWidth.toInt())
+            canvas.save()
+            canvas.translate(25f, leftY)
+            eduLayout.draw(canvas)
+            canvas.restore()
+            leftY += eduLayout.height + 2f
+
+            val eduSubStr = "${edu.school}  (${edu.gradYear})"
+            val eduSubLayout = createRtlStaticLayout(eduSubStr, TextPaint().apply { color = textGray; textSize = 8.5f; isAntiAlias = true }, leftColWidth.toInt())
+            canvas.save()
+            canvas.translate(25f, leftY)
+            eduSubLayout.draw(canvas)
+            canvas.restore()
+            leftY += eduSubLayout.height + 10f
+        }
+
+        leftY += 6f
+
+        // 2. Skills
+        if (cv.skills.isNotEmpty()) {
+            drawSectionUnderline("المهارات", leftColWidth + 15f, leftY + 12f, tealAccent)
+            leftY += 24f
+            val dotPaint = Paint().apply { color = tealAccent; style = Paint.Style.FILL; isAntiAlias = true }
+            for (skill in cv.skills) {
+                canvas.drawCircle(leftColWidth + 5f, leftY + 5f, 2f, dotPaint)
+                canvas.drawText(skill.name, leftColWidth - 6f - contactTextPaint.measureText(skill.name), leftY + 9f, contactTextPaint)
+                leftY += 15f
+            }
+        }
+
+        leftY += 6f
+
+        // 3. Languages
+        if (cv.languages.isNotEmpty()) {
+            drawSectionUnderline("اللغات", leftColWidth + 15f, leftY + 12f, tealAccent)
+            leftY += 24f
+            val activeDotPaint = Paint().apply { color = tealAccent; style = Paint.Style.FILL; isAntiAlias = true }
+            val inactiveDotPaint = Paint().apply { color = Color.LTGRAY; style = Paint.Style.FILL; isAntiAlias = true }
+
+            for (lang in cv.languages) {
+                canvas.drawText(lang.name, leftColWidth + 5f - contactTextPaint.measureText(lang.name), leftY + 8f, contactTextPaint)
+                // Draw 5 dots representing proficiency level
+                val dotStartX = 30f
+                for (i in 0 until 5) {
+                    val paint = if (i < lang.level) activeDotPaint else inactiveDotPaint
+                    canvas.drawCircle(dotStartX + (i * 8f), leftY + 5f, 2.5f, paint)
+                }
+                leftY += 18f
+            }
+        }
+
+        leftY += 6f
+
+        // 4. Awards
+        if (cv.additionalInfo.isNotEmpty()) {
+            drawSectionUnderline("الجوائز والمشاركات", leftColWidth + 15f, leftY + 12f, tealAccent)
+            leftY += 24f
+            val squarePaint = Paint().apply { color = tealAccent; style = Paint.Style.FILL; isAntiAlias = true }
+            for (info in cv.additionalInfo) {
+                canvas.drawRect(leftColWidth + 4f, leftY + 3f, leftColWidth + 8f, leftY + 7f, squarePaint)
+                val infoLayout = createRtlStaticLayout(info, contactTextPaint, (leftColWidth - 10f).toInt())
                 canvas.save()
-                canvas.translate(margin + 20f, y)
-                headerLayout.draw(canvas)
+                canvas.translate(25f, leftY)
+                infoLayout.draw(canvas)
                 canvas.restore()
-                y += headerLayout.height + 4f
+                leftY += infoLayout.height + 6f
+            }
+        }
+    }
+
+    // ==========================================
+    // 3. TEMPLATE: MINIMAL (JONATHAN PATTERSON STYLE - IMAGE 1)
+    // ==========================================
+    private fun drawMinimalTemplate(context: Context, canvas: Canvas, cv: CvData) {
+        val darkBlue = Color.parseColor("#102A45")
+        val accentGold = Color.parseColor("#C4A054")
+        val textDark = Color.parseColor("#222222")
+        val textGray = Color.parseColor("#666666")
+
+        val sidebarWidth = PAGE_WIDTH * 0.35f // 208f
+        val mainWidth = PAGE_WIDTH - sidebarWidth // 387f
+
+        // --- DRAW HEADER AREA (y = 20f) ---
+        // Name & Job title on Main side
+        val namePaint = TextPaint().apply { color = darkBlue; textSize = 24f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); isAntiAlias = true }
+        val nameLayout = createRtlStaticLayout(cv.name, namePaint, (mainWidth - 30f).toInt())
+        canvas.save()
+        canvas.translate(20f, 35f)
+        nameLayout.draw(canvas)
+        canvas.restore()
+
+        if (cv.jobTitle.isNotEmpty()) {
+            val titlePaint = TextPaint().apply { color = textDark; textSize = 13f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); isAntiAlias = true }
+            val titleLayout = createRtlStaticLayout(cv.jobTitle, titlePaint, (mainWidth - 30f).toInt())
+            canvas.save()
+            canvas.translate(20f, 40f + nameLayout.height)
+            titleLayout.draw(canvas)
+            canvas.restore()
+        }
+
+        // Top Right Crescent background with circle portrait
+        val crescentPaint = Paint().apply { color = darkBlue; style = Paint.Style.FILL; isAntiAlias = true }
+        canvas.drawCircle(PAGE_WIDTH - 20f, 40f, 80f, crescentPaint)
+
+        // Circle Photo Overlapping
+        val profileX = PAGE_WIDTH - 70f
+        val profileY = 65f
+        val profileRadius = 36f
+
+        val whiteBorderPaint = Paint().apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 3f; isAntiAlias = true }
+        canvas.drawCircle(profileX, profileY, profileRadius, whiteBorderPaint)
+
+        // draw photo
+        var imageDrawn = false
+        if (!cv.imageUri.isNullOrEmpty()) {
+            try {
+                val uri = Uri.parse(cv.imageUri)
+                context.contentResolver.openInputStream(uri)?.use { inputStream ->
+                    val options = BitmapFactory.Options().apply { inSampleSize = 2 }
+                    val bitmap = BitmapFactory.decodeStream(inputStream, null, options)
+                    if (bitmap != null) {
+                        canvas.save()
+                        val clipPath = Path().apply { addCircle(profileX, profileY, profileRadius - 1.5f, Path.Direction.CW) }
+                        canvas.clipPath(clipPath)
+                        val srcRect = Rect(0, 0, bitmap.width, bitmap.height)
+                        val dstRect = RectF(profileX - profileRadius, profileY - profileRadius, profileX + profileRadius, profileY + profileRadius)
+                        canvas.drawBitmap(bitmap, srcRect, dstRect, Paint(Paint.FILTER_BITMAP_FLAG))
+                        canvas.restore()
+                        imageDrawn = true
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
+        if (!imageDrawn) {
+            val bgPaint = Paint().apply { color = Color.parseColor("#E0E0E0"); style = Paint.Style.FILL; isAntiAlias = true }
+            canvas.drawCircle(profileX, profileY, profileRadius - 1.5f, bgPaint)
+            val silhouettePaint = Paint().apply { color = Color.parseColor("#9e9e9e"); style = Paint.Style.FILL; isAntiAlias = true }
+            canvas.drawCircle(profileX, profileY - 5f, 10f, silhouettePaint)
+            val path = Path().apply {
+                arcTo(profileX - 18f, profileY + 5f, profileX + 18f, profileY + 38f, 180f, 180f, false)
+                close()
+            }
+            canvas.drawPath(path, silhouettePaint)
+        }
+
+        // --- DRAW SIDEBAR (RIGHT COLUMN CARD WITH ROUNDED TOP CORNERS) ---
+        val sidebarRect = RectF(PAGE_WIDTH - sidebarWidth + 10f, 140f, PAGE_WIDTH - 10f, PAGE_HEIGHT - 30f)
+        val bgPaint = Paint().apply { color = darkBlue; style = Paint.Style.FILL; isAntiAlias = true }
+        canvas.drawRoundRect(sidebarRect, 15f, 15f, bgPaint)
+
+        var sidebarY = 160f
+        val sbHeaderPaint = TextPaint().apply { color = Color.WHITE; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; isAntiAlias = true }
+        val sbBodyPaint = TextPaint().apply { color = Color.parseColor("#EAEAEA"); textSize = 8.5f; isAntiAlias = true }
+
+        // 1. About me
+        canvas.drawText("نبذة عني", PAGE_WIDTH - 25f - sbHeaderPaint.measureText("نبذة عني"), sidebarY, sbHeaderPaint)
+        sidebarY += 12f
+        val sumLayout = createRtlStaticLayout(cv.summary, sbBodyPaint, (sidebarWidth - 35f).toInt())
+        canvas.save()
+        canvas.translate(PAGE_WIDTH - sidebarWidth + 20f, sidebarY)
+        sumLayout.draw(canvas)
+        canvas.restore()
+        sidebarY += sumLayout.height + 20f
+
+        // 2. Contact details
+        canvas.drawText("الاتصال", PAGE_WIDTH - 25f - sbHeaderPaint.measureText("الاتصال"), sidebarY, sbHeaderPaint)
+        sidebarY += 12f
+        if (cv.phone.isNotEmpty()) {
+            drawVectorIcon(canvas, "phone", PAGE_WIDTH - 25f, sidebarY, accentGold)
+            drawRtlTextSingleLine(canvas, cv.phone, PAGE_WIDTH - 38f, sidebarY + 8f, sbBodyPaint)
+            sidebarY += 16f
+        }
+        if (cv.email.isNotEmpty()) {
+            drawVectorIcon(canvas, "email", PAGE_WIDTH - 25f, sidebarY, accentGold)
+            drawRtlTextSingleLine(canvas, cv.email, PAGE_WIDTH - 38f, sidebarY + 8f, sbBodyPaint)
+            sidebarY += 16f
+        }
+        if (cv.address.isNotEmpty()) {
+            drawVectorIcon(canvas, "location", PAGE_WIDTH - 25f, sidebarY, accentGold)
+            drawRtlTextSingleLine(canvas, cv.address, PAGE_WIDTH - 38f, sidebarY + 8f, sbBodyPaint)
+            sidebarY += 16f
+        }
+        if (cv.website.isNotEmpty()) {
+            drawVectorIcon(canvas, "globe", PAGE_WIDTH - 25f, sidebarY, accentGold)
+            drawRtlTextSingleLine(canvas, cv.website, PAGE_WIDTH - 38f, sidebarY + 8f, sbBodyPaint)
+            sidebarY += 16f
+        }
+
+        sidebarY += 14f
+
+        // 3. Skills
+        if (cv.skills.isNotEmpty()) {
+            canvas.drawText("المهارات", PAGE_WIDTH - 25f - sbHeaderPaint.measureText("المهارات"), sidebarY, sbHeaderPaint)
+            sidebarY += 12f
+            val dotPaint = Paint().apply { color = accentGold; style = Paint.Style.FILL; isAntiAlias = true }
+            for (skill in cv.skills) {
+                canvas.drawCircle(PAGE_WIDTH - 22f, sidebarY + 4f, 2f, dotPaint)
+                drawRtlTextSingleLine(canvas, skill.name, PAGE_WIDTH - 32f, sidebarY + 8f, sbBodyPaint)
+                sidebarY += 14f
+            }
+        }
+
+        sidebarY += 14f
+
+        // 4. Languages
+        if (cv.languages.isNotEmpty()) {
+            canvas.drawText("اللغات", PAGE_WIDTH - 25f - sbHeaderPaint.measureText("اللغات"), sidebarY, sbHeaderPaint)
+            sidebarY += 14f
+
+            val ringBgPaint = Paint().apply { color = Color.parseColor("#22FFFFFF"); style = Paint.Style.STROKE; strokeWidth = 2.5f; isAntiAlias = true }
+            val ringActivePaint = Paint().apply { color = accentGold; style = Paint.Style.STROKE; strokeWidth = 2.5f; isAntiAlias = true }
+            val pctPaint = TextPaint().apply { color = Color.WHITE; textSize = 8f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); isAntiAlias = true }
+
+            for (lang in cv.languages) {
+                val percentage = when (lang.level) {
+                    1 -> 0.2f
+                    2 -> 0.4f
+                    3 -> 0.6f
+                    4 -> 0.8f
+                    else -> 1.0f
+                }
+                
+                val rx = PAGE_WIDTH - (sidebarWidth / 2f)
+                val ry = sidebarY + 18f
+                val rectF = RectF(rx - 14f, ry - 14f, rx + 14f, ry + 14f)
+                canvas.drawArc(rectF, 0f, 360f, false, ringBgPaint)
+                canvas.drawArc(rectF, -90f, percentage * 360f, false, ringActivePaint)
+                
+                val pctStr = "${(percentage*100).toInt()}%"
+                canvas.drawText(pctStr, rx - pctPaint.measureText(pctStr)/2f, ry + 3f, pctPaint)
+
+                canvas.drawText(lang.name, rx - sbBodyPaint.measureText(lang.name)/2f, ry + 25f, sbBodyPaint)
+                sidebarY += 46f
+            }
+        }
+
+        // --- DRAW MAIN CONTENT (LEFT COLUMN - 65% WIDTH) ---
+        var mainY = 140f
+        val bodyTextPaint = TextPaint().apply { color = textDark; textSize = 9.5f; isAntiAlias = true }
+
+        fun drawPillHeader(title: String) {
+            mainY += 15f
+            
+            val pillPaint = Paint().apply { color = darkBlue; style = Paint.Style.STROKE; strokeWidth = 1.2f; isAntiAlias = true }
+            val textPaint = TextPaint().apply { color = darkBlue; textSize = 10.5f; typeface = Typeface.DEFAULT_BOLD; isAntiAlias = true }
+            
+            val textWidth = textPaint.measureText(title)
+            val rect = RectF(mainWidth - textWidth - 30f, mainY, mainWidth - 10f, mainY + 22f)
+            canvas.drawRoundRect(rect, 11f, 11f, pillPaint)
+            
+            canvas.drawText(title, mainWidth - textWidth - 20f, mainY + 15f, textPaint)
+            mainY += 34f
+        }
+
+        // 1. Experience
+        if (cv.experience.isNotEmpty()) {
+            drawPillHeader("الخبرات المهنية")
+            for (exp in cv.experience) {
+                val titleLayout = createRtlStaticLayout(exp.title, TextPaint(bodyTextPaint).apply { typeface = Typeface.DEFAULT_BOLD }, (mainWidth - 30f).toInt())
+                canvas.save()
+                canvas.translate(20f, mainY)
+                titleLayout.draw(canvas)
+                canvas.restore()
+
+                // Date aligned Left
+                val datePaint = TextPaint().apply { color = textGray; textSize = 8.5f; typeface = Typeface.DEFAULT_BOLD; isAntiAlias = true }
+                canvas.drawText(exp.duration, 20f, mainY + 11f, datePaint)
+                mainY += titleLayout.height + 2f
+
+                // Company
+                val compPaint = TextPaint().apply { color = accentGold; textSize = 9.5f; typeface = Typeface.DEFAULT_BOLD; isAntiAlias = true }
+                val compLayout = createRtlStaticLayout(exp.company, compPaint, (mainWidth - 30f).toInt())
+                canvas.save()
+                canvas.translate(20f, mainY)
+                compLayout.draw(canvas)
+                canvas.restore()
+                mainY += compLayout.height + 4f
 
                 if (exp.responsibilities.isNotEmpty()) {
                     val respLines = exp.responsibilities.split("\n")
                     for (line in respLines) {
                         if (line.trim().isEmpty()) continue
-                        val itemLayout = createRtlStaticLayout("- " + line.trim(), bodyTextPaint, (usableWidth - 30f).toInt())
+                        val itemLayout = createRtlStaticLayout("• " + line.trim(), bodyTextPaint, (mainWidth - 40f).toInt())
                         canvas.save()
-                        canvas.translate(margin + 25f, y)
+                        canvas.translate(20f, mainY)
                         itemLayout.draw(canvas)
                         canvas.restore()
-                        y += itemLayout.height + 4f
+                        mainY += itemLayout.height + 3f
                     }
                 }
-                y += 12f
+                mainY += 10f
             }
-            y += 8f
         }
 
-        // Education
+        // 2. Education
         if (cv.education.isNotEmpty()) {
-            drawSection("المؤهلات الدراسية")
+            drawPillHeader("التعليم")
             for (edu in cv.education) {
-                canvas.drawCircle(margin + 10f, y + 6f, 3f, Paint().apply { color = accentColor; isAntiAlias = true })
-                val text = "${edu.degree}  -  ${edu.school}  (${edu.gradYear})"
-                val layout = createRtlStaticLayout(text, bodyTextPaint, (usableWidth - 20f).toInt())
+                val degLayout = createRtlStaticLayout(edu.degree, TextPaint(bodyTextPaint).apply { typeface = Typeface.DEFAULT_BOLD }, (mainWidth - 30f).toInt())
                 canvas.save()
-                canvas.translate(margin + 20f, y)
-                layout.draw(canvas)
+                canvas.translate(20f, mainY)
+                degLayout.draw(canvas)
                 canvas.restore()
-                y += layout.height + 8f
+
+                // Year
+                canvas.drawText(edu.gradYear, 20f, mainY + 11f, TextPaint().apply { color = textGray; textSize = 8.5f; typeface = Typeface.DEFAULT_BOLD; isAntiAlias = true })
+                mainY += degLayout.height + 2f
+
+                val schoolLayout = createRtlStaticLayout(edu.school, TextPaint().apply { color = textGray; textSize = 9f; isAntiAlias = true }, (mainWidth - 30f).toInt())
+                canvas.save()
+                canvas.translate(20f, mainY)
+                schoolLayout.draw(canvas)
+                canvas.restore()
+                mainY += schoolLayout.height + 10f
             }
-            y += 12f
         }
 
-        // Skills
-        if (cv.skills.isNotEmpty()) {
-            drawSection("المهارات الأساسية")
-            val skillItems = cv.skills.joinToString("   •   ") { it.name }
-            val layout = createRtlStaticLayout(skillItems, bodyTextPaint, usableWidth.toInt())
-            canvas.save()
-            canvas.translate(margin, y)
-            layout.draw(canvas)
-            canvas.restore()
-            y += layout.height + 15f
+        // 3. Additional Info
+        if (cv.additionalInfo.isNotEmpty()) {
+            drawPillHeader("المراجع والشهادات")
+            val bulletPaint = Paint().apply { color = accentGold; style = Paint.Style.FILL; isAntiAlias = true }
+            for (info in cv.additionalInfo) {
+                canvas.drawCircle(mainWidth - 15f, mainY + 5f, 2f, bulletPaint)
+                val infoLayout = createRtlStaticLayout(info, bodyTextPaint, (mainWidth - 35f).toInt())
+                canvas.save()
+                canvas.translate(20f, mainY)
+                infoLayout.draw(canvas)
+                canvas.restore()
+                mainY += infoLayout.height + 6f
+            }
         }
     }
 
@@ -989,7 +1081,6 @@ object PdfGenerator {
                 canvas.drawPath(path, paint)
             }
             "phone" -> {
-                // Simple handset shape
                 val path = Path().apply {
                     moveTo(cx - 3f, cy - 5f)
                     lineTo(cx + 3f, cy - 5f)
@@ -1003,7 +1094,6 @@ object PdfGenerator {
                 canvas.drawRect(cx - 1.5f, cy + 1f, cx + 1.5f, cy + 4f, paint)
             }
             "email" -> {
-                // Envelope
                 canvas.drawRect(cx - 5f, cy - 3.5f, cx + 5f, cy + 3.5f, strokePaint)
                 val path = Path().apply {
                     moveTo(cx - 5f, cy - 3.5f)
@@ -1013,7 +1103,6 @@ object PdfGenerator {
                 canvas.drawPath(path, strokePaint)
             }
             "location" -> {
-                // Pin
                 canvas.drawCircle(cx, cy - 2f, 3.5f, strokePaint)
                 canvas.drawCircle(cx, cy - 2f, 1f, paint)
                 val path = Path().apply {
@@ -1040,7 +1129,6 @@ object PdfGenerator {
                 canvas.drawLine(cx, cy - 5f, cx, cy + 5f, strokePaint)
             }
             "education" -> {
-                // Graduation cap
                 val path = Path().apply {
                     moveTo(cx, cy - 4f)
                     lineTo(cx + 6f, cy - 1f)
@@ -1049,7 +1137,6 @@ object PdfGenerator {
                     close()
                 }
                 canvas.drawPath(path, paint)
-                // Bottom stand
                 val pathStand = Path().apply {
                     moveTo(cx - 3.5f, cy + 1f)
                     lineTo(cx - 3.5f, cy + 4f)
@@ -1059,7 +1146,6 @@ object PdfGenerator {
                 canvas.drawPath(pathStand, strokePaint)
             }
             "briefcase" -> {
-                // Briefcase outline and handle
                 canvas.drawRect(cx - 5f, cy - 2f, cx + 5f, cy + 4f, strokePaint)
                 canvas.drawRect(cx - 2f, cy - 4f, cx + 2f, cy - 2f, strokePaint)
                 canvas.drawLine(cx - 5f, cy + 1f, cx + 5f, cy + 1f, strokePaint)
@@ -1079,46 +1165,9 @@ object PdfGenerator {
                 canvas.drawPath(path, paint)
             }
             else -> {
-                // Default bullet
                 canvas.drawCircle(cx, cy, 3f, paint)
             }
         }
         canvas.restore()
-    }
-
-    private fun getCircularBitmap(srcBitmap: Bitmap, size: Int): Bitmap {
-        val squareBitmap = if (srcBitmap.width >= srcBitmap.height) {
-            Bitmap.createBitmap(
-                srcBitmap,
-                srcBitmap.width / 2 - srcBitmap.height / 2,
-                0,
-                srcBitmap.height,
-                srcBitmap.height
-            )
-        } else {
-            Bitmap.createBitmap(
-                srcBitmap,
-                0,
-                srcBitmap.height / 2 - srcBitmap.width / 2,
-                srcBitmap.width,
-                srcBitmap.width
-            )
-        }
-
-        val dstBitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(dstBitmap)
-        val paint = Paint().apply {
-            isAntiAlias = true
-        }
-        val rect = Rect(0, 0, size, size)
-
-        canvas.drawARGB(0, 0, 0, 0)
-        canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
-        paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
-        
-        val srcRect = Rect(0, 0, squareBitmap.width, squareBitmap.height)
-        canvas.drawBitmap(squareBitmap, srcRect, rect, paint)
-        
-        return dstBitmap
     }
 }
